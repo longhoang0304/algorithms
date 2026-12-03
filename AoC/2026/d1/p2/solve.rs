@@ -1,32 +1,37 @@
-use std::io;
 use std::collections::HashMap;
+use std::error::Error;
+use std::io;
 
-fn main() {
-    let mut buffer = String::new();
-    let mut result = 1;
+fn solve(input: &str) -> Result<u64, Box<dyn Error>> {
     let mut counter: HashMap<u32, u32> = HashMap::new();
-
-    loop {
-        io::stdin().read_line(&mut buffer).expect("Failed to read line");
-        if buffer == "\n" || buffer == "\r\n" || buffer.len() == 0 {
-            break;
-        }
-        let b = buffer.clone();
-        let sb = b.trim();
-
-        buffer.clear();
-        *counter.entry(sb.parse().unwrap()).or_insert(0) += 1;
+    for id in input.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        *counter.entry(id.parse()?).or_default() += 1;
     }
 
-    let mut entries: Vec<_> = counter.into_iter().collect();
-    
-    entries.sort_by(|a, b| a.1.cmp(&b.1));
+    let mut entries: Vec<(u32, u32)> = counter.into_iter().collect();
+    entries.sort_unstable_by_key(|&(id, n)| (n, id));
 
-    let top_three = entries.iter().take(3);
+    Ok(entries
+        .iter()
+        .take(3)
+        .map(|&(id, _)| u64::from(id))
+        .product())
+}
 
-    for e in top_three {
-        result *= &e.0;
+fn main() -> Result<(), Box<dyn Error>> {
+    let input = io::read_to_string(io::stdin())?;
+    println!("{}", solve(&input)?);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EXAMPLE: &str = include_str!("test");
+
+    #[test]
+    fn example() {
+        assert_eq!(solve(EXAMPLE).unwrap(), 193050);
     }
-
-    println!("{}", result);
 }
