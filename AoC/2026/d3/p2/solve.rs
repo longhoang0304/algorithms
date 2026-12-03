@@ -1,6 +1,45 @@
 use std::error::Error;
 use std::io;
 
+type Point = (isize, isize);
+
+fn is_tree(grid: &[&[u8]], (r, c): Point) -> bool {
+    let (Ok(r), Ok(c)) = (usize::try_from(r), usize::try_from(c)) else {
+        return false;
+    };
+    grid.get(r).and_then(|row| row.get(c)) == Some(&b'#')
+}
+
+fn extract_trees(grid: &[&[u8]]) -> Vec<Point> {
+    grid.iter()
+        .enumerate()
+        .flat_map(|(r, row)| {
+            (0..row.len())
+                .filter(move |&c| row[c] == b'#')
+                .map(move |c| (r as isize, c as isize))
+        })
+        .collect()
+}
+
+fn count_squares(grid: &[&[u8]]) -> usize {
+    let trees = extract_trees(grid);
+    let mut count = 0;
+    for (i, &(r1, c1)) in trees.iter().enumerate() {
+        for &(r2, c2) in &trees[i + 1..] {
+            // Row-major order already guarantees dr >= 0.
+            let (dr, dc) = (r2 - r1, c2 - c1);
+            if dc < 1 {
+                continue;
+            }
+            // Rotate the edge 90° so it points downward: (dc, -dr).
+            if is_tree(grid, (r2 + dc, c2 - dr)) && is_tree(grid, (r1 + dc, c1 - dr)) {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
 fn solve(input: &str) -> usize {
     let grid: Vec<&[u8]> = input
         .lines()
@@ -9,24 +48,7 @@ fn solve(input: &str) -> usize {
         .map(str::as_bytes)
         .collect();
 
-    let mut count = 0;
-    for (r, row) in grid.iter().enumerate() {
-        let trees: Vec<usize> = (0..row.len()).filter(|&c| row[c] == b'#').collect();
-        for (i, &c1) in trees.iter().enumerate() {
-            for &c2 in &trees[i + 1..] {
-                let k = c2 - c1;
-                // k only grows as c2 moves right, so once the bottom row is off
-                // the grid, every later pair is too.
-                let Some(bottom) = grid.get(r + k) else {
-                    break;
-                };
-                if bottom[c1] == b'#' && bottom[c2] == b'#' {
-                    count += 1;
-                }
-            }
-        }
-    }
-    count
+    count_squares(&grid)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -43,18 +65,25 @@ mod tests {
     fn examples() {
         let cases = [
             ("#...#\n.....\n.....\n.....\n#...#", 1),
-            (".#..#\n.....\n.....\n.#..#\n.....", 1),
-            (".....\n.....\n.##..\n.##..\n.....", 1),
-            ("#.###\n.##.#\n##.##\n.#.#.\n.##.#", 1),
-            ("#..#\n.##.\n.##.\n#..#", 2),
-            ("#...#\n.....\n..#.#\n.....\n#.#.#", 2),
+            (".#...\n....#\n.....\n#....\n...#.", 1),
+            ("..#..\n.....\n#...#\n.....\n..#..", 1),
             (
-                "#...#..\n.......\n..#...#\n.......\n#...#..\n.......\n..#...#",
-                2,
+                "....#..\n.......\n#......\n.......\n......#\n.......\n..#....",
+                1,
             ),
-            (".##..\n.##.#\n.....\n#.##.\n..##.", 2),
-            ("#.#.#\n.....\n#.#.#\n.....\n#.#.#", 5),
-            ("#####\n#####\n#####\n#####\n#####", 30),
+            (
+                "#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#",
+                6,
+            ),
+            (
+                "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..",
+                6,
+            ),
+            ("#.###\n.##.#\n##.##\n.#.#.\n.##.#", 5),
+            (
+                "#######\n#######\n#######\n#######\n#######\n#######\n#######",
+                196,
+            ),
         ];
         for (map, want) in cases {
             assert_eq!(solve(map), want, "map:\n{map}");
