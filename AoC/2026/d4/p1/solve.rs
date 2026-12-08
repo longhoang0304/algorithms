@@ -1,27 +1,34 @@
 use std::error::Error;
 use std::io;
 
-fn get_min_patt(barcode: &str) -> usize {
-    let mut min_pattern = Vec<&u8>::new();
-    let mut cur_pointer = -1;
+fn fits(code: &[u8], p: usize) -> bool {
+    let mut slots = vec![b'?'; p];
+    code.iter().enumerate().all(|(i, &c)| {
+        if c == b'?' {
+            return true;
+        }
+        let slot = &mut slots[i % p];
+        if *slot == b'?' {
+            *slot = c;
+        }
+        *slot == c
+    })
+}
 
-    
+fn min_pattern(barcode: &str) -> usize {
+    let code = barcode.as_bytes();
+    (1..=code.len())
+        .find(|&p| fits(code, p))
+        .expect("p = len always fits a non-empty barcode")
 }
 
 fn solve(input: &str) -> usize {
-    let lines: Vec<&str> = input
+    input
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
-        .collect();
-
-
-    let mut result = 0;
-    for line in lines {
-        result += get_min_patt(line);
-    }
-
-    result
+        .map(min_pattern)
+        .sum()
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -34,13 +41,25 @@ fn main() -> Result<(), Box<dyn Error>> {
 mod tests {
     use super::*;
 
+    const EXAMPLE: &str = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???";
+
     #[test]
-    fn examples() {
-        let cases: [(&str, usize); 0] = [
-            // ("example input", expected),
+    fn example() {
+        assert_eq!(solve(EXAMPLE), 16);
+    }
+
+    #[test]
+    fn each_barcode() {
+        let cases = [
+            ("rgbrgbrgbr", 3),
+            ("?rv", 2),
+            ("o??v???y", 5),
+            ("??bg?v??", 4),
+            ("??b?????", 1),
+            ("???", 1),
         ];
-        for (input, want) in cases {
-            assert_eq!(solve(input), want, "input:\n{input}");
+        for (code, want) in cases {
+            assert_eq!(min_pattern(code), want, "barcode {code}");
         }
     }
 }
